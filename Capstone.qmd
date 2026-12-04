@@ -1,0 +1,1736 @@
+---
+title: "Where Does Low Desire Fit? Sexual Distress, Sexual Desire, Anxiety, and Depression in Women"
+author: "Selena Esteves"
+date: today
+format:
+  html:
+    toc: true
+    code-fold: true
+    code-summary: "Show script"
+    df-print: paged
+execute:
+  warning: false
+  message: false
+---
+
+```{r, setup}
+#| echo: FALSE
+
+library(tidyverse)
+library(psych)
+library(lavaan)
+library(readxl)
+library(gt)
+library(devtools)
+library(dynamic)
+library(semPlot)
+library(semTools)
+
+```
+
+```{r, Import + Clean Data}
+#| echo: FALSE
+
+data <- read_xlsx("./Total_RelConstructs.xlsx")
+
+data_clean <- data |>
+  select(Source, Group, `SDS-R_1`:`SDS-R_13`, 
+         `FSFI_5point_1`, `FSFI_5point_2`, 
+         `SDI_8point_1`, `SDI_8point_2`, `SDI_9point_1`,
+         `SDI_9point_2`, `SDI_9point_3`, `SDI_9point_4`, 
+         `SDI_9point_5`, `SDI_9point_6`, `SDI_8point_3`,
+         `SDI_9point_7`:`SDI_9point_8`, `GAD-7_1`:`GAD-7_4`,
+         `GAD-7_6`:`GAD-7_8`, `PHQ-9_1`:`PHQ-9_9`) |>
+  rename(Dyadic_SDI_1 = SDI_8point_1, 
+         Dyadic_SDI_2 = SDI_8point_2,
+         Solo_SDI_3 = SDI_8point_3, 
+         Dyadic_SDI_4 = SDI_9point_1, 
+         Dyadic_SDI_5 = SDI_9point_2, 
+         Dyadic_SDI_6 = SDI_9point_3, 
+         Dyadic_SDI_7 = SDI_9point_4, 
+         Dyadic_SDI_8 = SDI_9point_5,
+         Dyadic_SDI_9 = SDI_9point_6,
+         Solo_SDI_10 = SDI_9point_7,
+         Solo_SDI_11 = SDI_9point_8) |>
+  rename(SDSR_1 = `SDS-R_1`, 
+         SDSR_2 = `SDS-R_2`,
+         SDSR_3 = `SDS-R_3`,
+         SDSR_4 = `SDS-R_4`,
+         SDSR_5 = `SDS-R_5`,
+         SDSR_6 = `SDS-R_6`,
+         SDSR_7 = `SDS-R_7`,
+         SDSR_8 = `SDS-R_8`,
+         SDSR_9 = `SDS-R_9`,
+         SDSR_10 = `SDS-R_10`,
+         SDSR_11 = `SDS-R_11`,
+         SDSR_12 = `SDS-R_12`,
+         SDSR_13 = `SDS-R_13`) |>
+  rename(GAD7_1 = `GAD-7_1`, 
+         GAD7_2 = `GAD-7_2`,
+         GAD7_3 = `GAD-7_3`,
+         GAD7_4 = `GAD-7_4`,
+         GAD7_5 = `GAD-7_6`, #original GAD7_5 was an attention check!
+         GAD7_6 = `GAD-7_7`,
+         GAD7_7 = `GAD-7_8`)|>
+  rename(PHQ9_1 = `PHQ-9_1`, 
+         PHQ9_2 = `PHQ-9_2`,
+         PHQ9_3 = `PHQ-9_3`,
+         PHQ9_4 = `PHQ-9_4`,
+         PHQ9_5 = `PHQ-9_5`,
+         PHQ9_6 = `PHQ-9_6`,
+         PHQ9_7 = `PHQ-9_7`,
+         PHQ9_8 = `PHQ-9_8`,
+         PHQ9_9 = `PHQ-9_9`)
+
+data_clean <- data_clean |>
+  mutate(
+ #everything is reverse coded so higher = more symptoms of low desire
+  FSFI_5point_1 = case_when(
+      FSFI_5point_1 == "5 = Almost always or always" ~ 1,
+      FSFI_5point_1 == "4 = Most times (more than half the time)" ~ 2,
+      FSFI_5point_1 == "3 = Sometimes (about half the time)" ~ 3,
+      FSFI_5point_1 == "2 = A few times (less than half the time)" ~ 4,
+      FSFI_5point_1 == "1 = Almost never or never"~ 5),
+  FSFI_5point_2 = case_when(
+      FSFI_5point_2 == "5 = Very high" ~ 1,
+      FSFI_5point_2 == "4 = High" ~ 2,
+      FSFI_5point_2 == "3 = Moderate" ~ 3,
+      FSFI_5point_2 == "2 = Low" ~ 4,
+      FSFI_5point_2 == "1 = Very low or none at all" ~ 5),
+  across(c(Dyadic_SDI_1, Dyadic_SDI_2, Solo_SDI_3), ~ case_when(
+             .x == "Not at all" ~ 7,
+             .x == "Once a month" ~ 6,
+             .x == "Once every two weeks" ~ 5,
+             .x == "Once a week"~ 4,
+             .x == "Twice a week"  ~ 3,
+             .x == "3 to 4 times a week" ~ 2,
+             .x == "Once a day" ~ 1,
+             .x == "More than once a day" ~ 0)),
+    across(c(Dyadic_SDI_4, Dyadic_SDI_5, Dyadic_SDI_6, Dyadic_SDI_7,
+             Dyadic_SDI_8), ~ case_when(
+               .x == "0 = No desire" ~ 8,
+               .x == "1" ~ 7, 
+               .x == "2" ~ 6, 
+               .x == "3" ~ 5, 
+               .x == "4" ~ 4,
+               .x == "5" ~ 3, 
+               .x == "6" ~ 2, 
+               .x == "7" ~ 1,
+               .x == "8 = Strong Desire" ~ 0)),
+    across(Solo_SDI_10, ~ case_when(
+               .x == "0 = No desire" ~ 8,
+               .x == "1" ~ 7, 
+               .x == "2" ~ 6, 
+               .x == "3" ~ 5, 
+               .x == "4" ~ 4,
+               .x == "5" ~ 3, 
+               .x == "6" ~ 2, 
+               .x == "7" ~ 1,
+               .x == "8 = Strong desire" ~ 0)),
+    across(c(Dyadic_SDI_9, Solo_SDI_11), ~ case_when(
+               .x == "0 = Not at all important" ~ 8,
+               .x == "1" ~ 7, 
+               .x == "2" ~ 6, 
+               .x == "3" ~ 5, 
+               .x == "4" ~ 4,
+               .x == "5" ~ 3, 
+               .x == "6" ~ 2, 
+               .x == "7" ~ 1,
+               .x == "8 = Extremely important"  ~ 0)),
+    across(SDSR_1:SDSR_13, ~ case_when(
+               .x == "0 = Never" ~ 0,
+               .x == "1 = Rarely" ~ 1,
+               .x == "2 = Occasionally" ~ 2,
+               .x == "3 = Frequently" ~ 3,
+               .x == "4 = Always" ~ 4)),
+    across(GAD7_1:GAD7_7, ~ case_when(
+               .x == "0 = Not at all" ~ 0,
+               .x == "1 = Several Days" ~ 1,
+               .x == "2 = More than half the days" ~ 2,
+               .x == "3 = Nearly every day" ~ 3)),
+    across(PHQ9_1:PHQ9_9,~ case_when(
+               .x == "0 = Not at all" ~ 0,
+               .x == "1 = Several days" ~ 1,
+               .x == "2 = More than half the days" ~ 2,
+               .x == "3 = Nearly every day" ~ 3))
+  )
+
+
+```
+
+# Introduction
+
+Sexual dysfunctions encompass common, distressing problems with sexual desire, arousal, orgasm, and pain that substantially affect women's quality of life (Althof, 2005; Laumann et al., 1999; Nappi et al., 2016). Distressing losses of sexual desire are especially prevalent, affecting up to 40% of Canadian women (Brotto, 2017; Quinn-Nilas et al., 2018). Despite this, women's sexual dysfunctions are understudied and often left out of broader discussions of mental health.
+
+Mental health conditions have traditionally been grouped into discrete categories, most commonly those of the Diagnostic and Statistical Manual of Mental Disorders (DSM). A growing body of research instead characterizes psychopathology dimensionally, with symptoms and disorders varying along continua of severity and type (Conway et al., 2019; Hopwood et al., 2020; Lahey et al., 2021). A dimensional view, however, may better reflect how people experience mental disorders, and it helps explain the extensive comorbidity observed among them.
+
+One of the leading dimensional models is the Hierarchical Taxonomy of Psychopathology (HiTOP; Conway et al., 2019). Unlike the DSM, which relies largely on expert consensus, HiTOP groups symptoms into broader spectra based on how they empirically co-occur. There is little agreement, however, on where sexual dysfunctions belong in this framework: as a spectrum of their own, or within an existing spectrum such as the internalizing spectrum that contains anxiety and depression (Forbes et al., 2016, 2017, 2023; Laurent & Simons, 2009). As low sexual desire is commonly associated with depression and anxiety, particularly in women (Forbes & Schniering, 2013; Laurent & Simons, 2009), this study will first explore this subtype of sexual dysfunction and how it overlaps with internalizing symptoms of anxiety and depression.
+
+One challenge, is that many researchers assume that responses to a sexual desire questionnaire reflect sexual desire alone. In reality, responses may be shaped by many causal factors (e.g., mood and low sexual desire). If this is the case, and desire items share substantial variance with internalizing symptoms, I may be overestimating how distinct sexual dysfunctions actually are, versus a reflection of other areas that already exist within HiTOP. If I find strong symptom overlap, it may suggest that sexual dysfunction is deeply connected to internalizing disorders like anxiety and depression. This would support the idea that mental health is fundamentally multidimensional—and that models like HiTOP should include sexual functioning as a core part of mental health, not just as a side effect or unrelated problem.
+
+Our study will test whether sexual desire dysfunctions in women should be seen as deeply intertwined with anxiety and depression, or whether they are a distinct condition. This could begin to change how I assess and treat women with these concerns and encourage mental health professionals to consider sexual functioning as a regular part of mental health care. Additionally, this would provide the first case study to suggest that symptoms of broader sexual functioning should be examined in this manner to better inform their inclusion within the HiTOP framework. With this research I aim to ask 1) If symptoms of sexual desire dysfunction and associated distress, in women, cross-load or correlate with symptoms of anxiety and depression?; and 2) If the measurement models for desire, sexual distress, anxiety, and depression function equivalently across women reporting sexual dysfunction only, mood symptoms only, or both? If so, how do the latent associations between desire-related and mood factors compare across these groups?
+
+This project used a series of confirmatory, exploratory, and bifactor measurement models to test these possibilities directly. It also examined whether the measurement model held equivalently across women who reported experiences symptoms of sexual dysfunction only, mood symptoms only, or both. Measures of related psychological processes can appear multidimensional for two different reasons (Morin et al., 2016). First, items are imperfect indicators and may tap constructs other than their intended one, which appears as cross-loadings. Second, the constructs themselves may be hierarchical, with a broad construct shared across domains, which appears as a general factor. These two sources map directly onto the primary research question. Cross-loadings would indicate that individual desire items also measure mood (or the reverse), whereas a general factor would indicate a shared dimension running through desire, distress, and mood symptoms.
+
+# Methods
+
+## Participants and recruitment
+
+Participants were recruited through community outreach and posters (n = 315) and through Prolific (n = 864). Eligible participants were at least 18 years old, fluent in English, identified as cisgender women (assigned female at birth and currently identifying as women), and endorsed symptoms of depression, anxiety, and/or sexual dysfunction. Consenting participants completed a Qualtrics survey hosted by Western University. Participants who complete the study on Prolific were compensated 3.32 CAD through Prolific. Participants who complete the study through social media/flyer advertisements were entered into a draw for one of three 50CAD Amazon giftcards. To obtain enough participants in each symptom profile, three separate Prolific studies recruited women with (1) depression and/or anxiety only, (2) depression and/or anxiety plus sexual dysfunction, and (3) sexual dysfunction only. Women who did not endorse the symptoms required for a given study were screened out and received a small payment for the screener (£\[0.10\]). I excluded participants who failed either of two attention checks, did not identify as cisgender women, or did not endorse anxiety, depression, or sexual dysfunction symptoms. To guard against bots and fraudulent responses (Godinho et al., 2020), I also followed Qualtrics' guidelines for detecting duplicate and fraudulent responses.
+
+## Measures
+
+All desire items were scored so that higher values indicate lower sexual desire (more desire dysfunction symptoms). Higher values on all other measures indicate more symptoms.
+
+**Sexual distress**. The Female Sexual Distress Scale–Revised (FSDS-R; Derogatis et al., 2008) has 13 items assessing distress about sexual functioning (e.g., feeling frustrated or worried about one's sex life), rated from 0 (never) to 4 (always).
+
+**Sexual desire**. Two indicators of desire were used: The two desire items of the Female Sexual Function Index (FSFI; Rosen et al., 2000), which ask about the frequency and level of sexual desire over the past four weeks on 5-point scales. These were allocated to the dyadic desire factor. 11 items from the Sexual Desire Inventory–2 (SDI-2; Spector et al., 1996). Eight items assess dyadic desire (desire for sexual activity with a partner) and three assess solitary desire (desire for sexual activity alone). Frequency items have eight response options (not at all to more than once a day). Strength and importance items are rated from 0 (no desire / not at all important) to 8 (strong desire / extremely important). Importantly, two items in the SDI-2 (items 5 and 6) refer to attraction to an “attractive person”.
+
+**Anxiety**. The Generalized Anxiety Disorder–7 (GAD-7; Spitzer et al., 2006) assesses anxiety symptoms over the past two weeks, rated from 0 (not at all) to 3 (nearly every day). One of the attention checks was embedded within this scale and removed before analysis.
+
+**Depression**. The Patient Health Questionnaire–9 (PHQ-9; Kroenke et al., 2001) assesses depressive symptoms over the past two weeks on the same 0–3 scale.
+
+## Data preparation
+
+Response labels were recoded numerically in R. I then checked missingness per item to confirm that no responses were lost in recoding. Because all items had four to nine ordered response categories, I treated them as ordinal in every model. I examined response frequencies within each group to identify sparse or empty categories, which can destabilize threshold estimation in multi-group ordinal models. No category was empty in any group. A few categories had fewer than five responses in one group (e.g., the highest PHQ-9 response in the SexDys group). Missing data were handled with pairwise deletion, the default for WLSMV estimation in lavaan due to the computational requirements of multiple imputation though it is preferable (Shi et al., 2020; Wu & Estabrook, 2016), and as FIML is not used with WLSMV, rather only used with maximum likelihood estimation, only listwise and pairwise deletion were available, pairwise being preferable (Shi et al., 2020).
+
+## Data analysis strategy
+
+All analyses were conducted in R (R Core Team, 2024) using lavaan (Rosseel, 2012) and semTools (Jorgensen et al., 2022). All models used the weighted least squares mean- and variance-adjusted estimator (WLSMV) for ordinal indicators and were identified by fixing latent variances to 1 (fixed-factor method; Li, 2016).
+
+Following recommendations by Swami et al. (2016), I sequentially compared four models of the same five constructs (solitary desire, dyadic desire, sexual distress, anxiety, and depression):
+
+**1. CFA.** Correlated factors, with each item loading only on its intended factor.
+
+**2. Bifactor CFA.** A general factor defined by all items, plus five orthogonal specific factors, with no cross-loadings (Morin et al., 2016; 2020; Swami et al., 2016).
+
+**3. ESEM.** Correlated factors with all cross-loadings freely estimated, using oblique target rotation (Morin et al., 2016; Swami et al., 2016; Marsh et al., 2014; Morin, 2023; Morin et al., 2020). Intended loadings were freely estimated and cross-loadings were targeted toward zero.
+
+**4. Bifactor ESEM.** A general factor plus five specific factors, with all cross-loadings estimated, using orthogonal bifactor target rotation. All models included one residual correlation between two dyadic SDI-2 items (items 5 and 6), which share content about desire toward an attractive person beyond their shared dyadic-desire variance to account for this shared item wording and the fact that some research identifies that these two items may make up a third factor (Moyano et al., 2017).
+
+If the CFA and ESEM yield similar fit and factor correlations, cross-loadings are considered trivial. If the bifactor models fit meaningfully better, a general factor is plausible. Because bifactor models tend to fit well regardless of the true structure (Bonifay et al., 2017), I evaluated them on their parameter estimates as well as on fit: the size of general-factor loadings for desire versus mood items, and whether the specific factors remained well defined.
+
+I evaluated fit with the scaled χ² and robust CFI, TLI, and RMSEA, along with SRMR. Conventional guidelines treat CFI/TLI ≥ .95, RMSEA ≤ .06, and SRMR ≤ .08 as indicating good fit (Hu & Bentler, 1999). Dynamic fit indices were not examined due to time and computer capacity constraints associated with increased complexity due to ordinal outcomes. Since scaled χ² values from WLSMV cannot be compared by simple subtraction, they were excluded from this analysis.
+
+### Measurement invariance across groups
+
+I then tested whether the five-factor CFA held equivalently across the Both, Mood, and SexDys groups. I used the sequence recommended for ordinal indicators (Wu & Estabrook, 2016), implemented with measEq.syntax() in semTools: **1. Configural:** same factor structure in every group. **2. Threshold invariance:** item thresholds equal across groups. **3. Metric invariance:** thresholds and loadings equal. **4. Scalar invariance:** thresholds, loadings, and latent response intercepts equal.
+
+If scalar invariance held, latent correlations between the desire and distress factors and the anxiety and depression factors were extracted from the scalar invariance model for each group and compared descriptively using 95% confidence intervals. The “Mood” group was the reference group in the multi-group models.
+
+# Results
+
+## Participants
+
+The dataset contains `r nrow(data_clean)` participants and `r ncol(data_clean)-2` variables. The analytic sample comprised 1,178 women: 464 reporting both sexual dysfunction and mood symptoms (Both), 399 reporting mood symptoms only (Mood), and 315 reporting sexual dysfunction only (SexDys). Participants had a mean age of 34.37 years (Mdn = 31, SD = 13.20, range = 18–78) and predominately lived in the Canada (26.83%), United Kingdom (23.60%), South Africa (23.01%) or the United States (8.74%).
+
+## CFA Model
+
+```{r, cfa model specification}
+#| echo: true
+
+hitop.script <- '
+
+sol.desire =~ Solo_SDI_3 + Solo_SDI_10 + Solo_SDI_11 # Solitary Desire
+dy.desire=~ FSFI_5point_1 + FSFI_5point_2 + Dyadic_SDI_1 + Dyadic_SDI_2 + Dyadic_SDI_4 + Dyadic_SDI_5 + 
+  Dyadic_SDI_6 + Dyadic_SDI_7 + Dyadic_SDI_8 + Dyadic_SDI_9 # Dyadic Desire
+sex.distress =~ SDSR_1 + SDSR_2 + SDSR_3 + SDSR_4 + SDSR_5 + 
+  SDSR_6 + SDSR_7 + SDSR_8 + SDSR_9 + SDSR_10 + SDSR_11 + SDSR_12 + SDSR_13 # Sexual Distress
+anx =~ GAD7_1 + GAD7_2 + GAD7_3 + GAD7_4 + GAD7_5 + GAD7_6 + GAD7_7  # Anxiety
+dep =~ PHQ9_1 + PHQ9_2 + PHQ9_3 + PHQ9_4 + PHQ9_5 + PHQ9_6 + PHQ9_7 + PHQ9_8 + PHQ9_9 # Depression
+
+# shared attractive-person content beyond dyadic desire
+Dyadic_SDI_5 ~~ Dyadic_SDI_6
+'
+
+```
+
+```{r, cfa model estimation}
+#| echo: FALSE
+#| cache: TRUE
+
+items <- lavNames(hitop.script, "ov")
+
+#check sparseness of items
+sparse_check <- data_clean |>
+  select(Group, all_of(items)) |>
+  pivot_longer(-Group, names_to = "item", values_to = "value") |>
+  filter(!is.na(value)) |>
+  count(Group, item, value) |>
+  filter(n < 5) |>
+  arrange(item, value)
+
+#sparse_check   # no meaningful sparseness
+
+hitop.fit <- cfa(
+  model = hitop.script,
+  ordered = items,
+  data = data_clean,
+  estimator = "WLSMV",
+  std.lv = TRUE, #identifies the model by fixing each latent variable variance to 1 rather than fixing one loading per factor to 1
+  missing = "pairwise" #want to do multiple imputation, did not have time
+)
+saveRDS(hitop.fit, "hitop_fit.rds")
+
+```
+
+```{r, cfa summary}
+#| echo: false
+
+#summary(hitop.fit, standardized = TRUE, fit.measures = TRUE, rsquare = TRUE)
+
+```
+
+### Global Model Fit
+
+```{r, cfa extract fit}
+#| echo: false
+
+fit <- fitMeasures(hitop.fit)
+
+chisq <- fit["chisq.scaled"]
+fit_df <- fit["df.scaled"]
+pvalue <- fit["pvalue.scaled"]
+cfi <- fit["cfi.robust"]
+tli <- fit["tli.robust"]
+rmsea <- fit["rmsea.robust"]
+rmsea.lower <- fit["rmsea.ci.lower.robust"]
+rmsea.upper <- fit["rmsea.ci.upper.robust"]
+srmr <- fit["srmr"]
+```
+
+The five-factor CFA produced a chi-square test of model fit of $\chi^2(`r round(fit_df, 0)`) = `r round(chisq, 2)`$, *p* `r ifelse(pvalue < .001, "< .001", str_c("= ", round(pvalue, 3)))`. Approximate fit indices were CFI = `r round(cfi, 3)`, TLI = `r round(tli, 3)`, RMSEA = `r round(rmsea, 3)`, 90% CI \[`r round(rmsea.lower, 3)`, `r round(rmsea.upper, 3)`\], and SRMR = `r round(srmr, 3)` as seen in Table 1.
+
+#### Table 1.
+
+```{r, cfa fit table}
+#| echo: false
+
+fit.table <- tibble(
+  Index = c(
+    "Chi-square",
+    "df",
+    "p",
+    "CFI",
+    "TLI",
+    "RMSEA",
+    "RMSEA 90% CI",
+    "SRMR"
+  ),
+  Value = c(
+    round(chisq, 2),
+    round(fit_df, 0),
+    ifelse(pvalue < .001, "< .001", round(pvalue, 3)),
+    round(cfi, 3),
+    round(tli, 3),
+    round(rmsea, 3),
+    str_c("[", round(rmsea.lower, 3), ", ", round(rmsea.upper, 3), "]"),
+    round(srmr, 3)
+  )
+)
+
+fit.table |>
+  gt() |>
+  tab_header(
+    title = "Global Fit Indices for the Five-Factor CFA Model"
+  )
+```
+
+### Parameter Estimates
+
+Item-level estimates for the CFA (standardized loadings, thresholds, residual variances, and *R*²) are shown in Table 2.
+
+#### Table 2.
+
+```{r, cfa parameter extraction}
+#| echo: false
+
+parameters <- parameterEstimates(
+ hitop.fit,
+  standardized = TRUE
+)
+
+# item-parameter-table
+
+# Fully standardized factor loadings
+loadings <- parameters |>
+  filter(op == "=~") |>
+  transmute(
+    factor = lhs,
+    item = rhs,
+    std_loading = std.all
+  )
+
+# Item thresholds (ordered items have thresholds, not intercepts)
+thresholds <- parameters |>
+  filter(op == "|") |>
+  group_by(item = lhs) |>
+  summarise(
+    thresholds = str_c(round(est, 2), collapse = ", "),
+    .groups = "drop"
+  )
+
+# Fully standardized residual variances
+residuals <- parameters |>
+  filter(
+    op == "~~",
+    lhs == rhs,
+    lhs %in% loadings$item
+  ) |>
+  transmute(
+    item = lhs,
+    std_residual = std.all
+  )
+
+# R-squared / communalities
+r2 <- inspect(hitop.fit, "r2")
+
+communalities <- tibble(
+  item = names(r2),
+  r2 = as.numeric(r2)
+)
+
+# Combine all item-level information
+item.parameters <- loadings |>
+  left_join(thresholds, by = "item") |>
+  left_join(residuals, by = "item") |>
+  left_join(communalities, by = "item")
+
+# display-item-parameter-table
+
+item.parameters |>
+  gt(groupname_col = "factor") |>
+  fmt_number(
+    columns = c(
+      std_loading,
+      thresholds,
+      std_residual,
+      r2
+    ),
+    decimals = 2
+  ) |>
+  cols_label(
+    item = "Item",
+    std_loading = "Std. Loading",
+    thresholds = "Threshold",
+    std_residual = "Std. Residual Variance",
+    r2 = "R² / Communality"
+  ) |>
+  tab_header(
+    title = "Item-Level CFA Parameter Estimates",
+    subtitle = "Fully standardized loadings, intercepts, residual variances, and communalities"
+  )
+```
+
+The fully standardized factor loadings ranged from `r round(min(loadings$std_loading), 2)` to `r round(max(loadings$std_loading), 2)`.
+
+All main loadings on the two desire factors were positive, so higher desire-factor scores indicate lower desire.
+
+### Latent Factor Correlations
+
+The five latent factors are allowed to correlate (Table 3).
+
+#### Table 3
+
+```{r, cfa factor corr matrix}
+#| echo: false
+
+factor.correlations <- lavInspect(
+  hitop.fit,
+  "cor.lv"
+)
+
+factor.correlations |>
+  as.data.frame() |>
+  rownames_to_column("Factor") |>
+  gt(rowname_col = "Factor") |>
+  fmt_number(
+    columns = everything(),
+    decimals = 2
+  ) |>
+  tab_header(
+    title = "CFA Latent Factor Correlations"
+  )
+```
+
+## ESEM Model
+
+```{r, esem model specification}
+#| echo: true
+
+esem.script <- '
+# allows all items to rotate together and load and crossload freely
+
+efa("esem")*sol.desire +
+efa("esem")*dy.desire +
+efa("esem")*sex.distress +
+efa("esem")*anx +
+efa("esem")*dep =~
+  Solo_SDI_3 + Solo_SDI_10 + Solo_SDI_11 +
+  FSFI_5point_1 + FSFI_5point_2 + Dyadic_SDI_1 +  Dyadic_SDI_2 +
+  Dyadic_SDI_4 + Dyadic_SDI_5 + Dyadic_SDI_6 + Dyadic_SDI_7 + 
+  Dyadic_SDI_8 + Dyadic_SDI_9 + SDSR_1 + SDSR_2 + SDSR_3 + 
+  SDSR_4 + SDSR_5 + SDSR_6 + SDSR_7 + SDSR_8 + SDSR_9 + 
+  SDSR_10 + SDSR_11 + SDSR_12 + SDSR_13 + GAD7_1 + GAD7_2 + 
+  GAD7_3 + GAD7_4 + GAD7_5 + GAD7_6 + GAD7_7 + PHQ9_1 + PHQ9_2 + 
+  PHQ9_3 + PHQ9_4 + PHQ9_5 + PHQ9_6 + PHQ9_7 + PHQ9_8 + PHQ9_9
+  
+# regressions among factors in the same EFA block are not identified
+# (the rotation needs their correlations free); would need ESEM-within-CFA
+
+# shared attractive-person content beyond dyadic desire
+Dyadic_SDI_5 ~~ Dyadic_SDI_6
+'
+```
+
+```{r}
+#| echo: FALSE
+
+factors <- lavNames(hitop.script, "lv")
+
+# which factor each item is "supposed" to load on, taken from the CFA
+item.map <- loadings |> 
+  select(main_factor = factor, item)
+
+# target matrix, recomended by swami et al: NA = main loading (free), 0 = cross-loading (rotated toward 0), could do geomin insteaad but i have a hypothesizzed structure
+# free (NA) wherever the CFA estimated a loading, 0 wherever it fixed one. pull them toward 0 and see what emerges anyway
+target <- ifelse(lavInspect(hitop.fit, "free")$lambda > 0, NA, 0)
+
+```
+
+```{r, esem fit}
+#| echo: FALSE
+#| cache: TRUE
+
+esem.fit <- sem(
+  model = esem.script,
+  data = data_clean,
+  ordered = items,
+  estimator = "WLSMV",
+  missing = "pairwise",
+  rotation = "target",
+  rotation.args = list(target = target)# oblique; NAs in target make it a partially specified target
+)
+saveRDS(esem.fit, "esem_fit.rds")
+
+```
+
+```{r, esem summary}
+#| echo: FALSE
+
+#summary(esem.fit, standardized = TRUE, fit.measures = TRUE, rsquare = TRUE)
+
+```
+
+### Global Model Fit
+
+```{r, esem extract fit}
+#| echo: FALSE
+
+fit_esem <- fitMeasures(esem.fit)
+
+chisq_esem <- fit_esem["chisq.scaled"]
+fit_esem_df <- fit_esem["df.scaled"]
+pvalue_esem <- fit_esem["pvalue.scaled"]
+cfi_esem <- fit_esem["cfi.robust"]
+tli_esem <- fit_esem["tli.robust"]
+rmsea_esem <- fit_esem["rmsea.robust"]
+rmsea.lower_esem <- fit_esem["rmsea.ci.lower.robust"]
+rmsea.upper_esem <- fit_esem["rmsea.ci.upper.robust"]
+srmr_esem <- fit_esem["srmr"]
+```
+
+The five-factor ESEM produced a chi-square test of model fit of $\chi^2(`r round(fit_esem_df, 0)`) = `r round(chisq_esem, 2)`$, *p* `r ifelse(pvalue_esem < .001, "< .001", str_c("= ", round(pvalue_esem, 3)))`. Approximate fit indices were CFI = `r round(cfi_esem, 3)`, TLI = `r round(tli_esem, 3)`, RMSEA = `r round(rmsea_esem, 3)`, 90% CI \[`r round(rmsea.lower_esem, 3)`, `r round(rmsea.upper_esem, 3)`\], and SRMR = `r round(srmr_esem, 3)` as seen in Table 4.
+
+#### Table 4.
+
+```{r, esem-fit-table}
+#| echo: FALSE
+
+fit.esem.table <- tibble(
+  Index = c(
+    "Chi-square",
+    "df",
+    "p",
+    "CFI",
+    "TLI",
+    "RMSEA",
+    "RMSEA 90% CI",
+    "SRMR"
+  ),
+  Value = c(
+    round(chisq_esem, 2),
+    round(fit_esem_df, 0),
+    ifelse(pvalue_esem < .001, "< .001", round(pvalue_esem, 3)),
+    round(cfi_esem, 3),
+    round(tli_esem, 3),
+    round(rmsea_esem, 3),
+    str_c("[", round(rmsea.lower_esem, 3), ", ", round(rmsea.upper_esem, 3), "]"),
+    round(srmr_esem, 3)
+  )
+)
+
+fit.esem.table |>
+  gt() |>
+  tab_header(
+    title = "Global Fit Indices for the Five-Factor ESEM Model"
+  )
+```
+
+### Parameter Estimates
+
+Item-level estimates for the ESEM (standardized loadings, thresholds, residual variances, and *R*²) are shown in Table 5.
+
+#### Table 5.
+
+```{r, esem-extract-parameters}
+#| echo: FALSE
+
+parameters.esem <- parameterEstimates(
+ esem.fit,
+  standardized = TRUE
+)
+
+# item-parameter-table
+
+# Fully standardized factor loadings
+loadings.esem <- parameters.esem |>
+  filter(op == "=~") |>
+  transmute(
+    factor = lhs,
+    item = rhs,
+    std_loading = std.all
+  )
+
+# Item thresholds
+thresholds.esem <- parameters.esem |>
+  filter(op == "|") |>
+  group_by(item = lhs) |>
+  summarise(
+    thresholds = str_c(round(est, 2), collapse = ", "),
+    .groups = "drop"
+  )
+
+# Fully standardized residual variances
+residuals.esem <- parameters.esem |>
+  filter(
+    op == "~~",
+    lhs == rhs,
+    lhs %in% loadings.esem$item
+  ) |>
+  transmute(
+    item = lhs,
+    std_residual = std.all
+  )
+
+# R-squared / communalities
+r2.esem <- inspect(esem.fit, "r2")
+
+communalities.esem <- tibble(
+  item = names(r2.esem),
+  r2 = as.numeric(r2.esem)
+)
+
+# Combine all item-level information
+# Wide loading matrix: one row per item, one column per factor
+item.parameters.esem <- loadings.esem |>
+  pivot_wider(names_from = factor, values_from = std_loading) |>
+  left_join(item.map, by = "item") |>
+  left_join(residuals.esem, by = "item") |>
+  left_join(communalities.esem, by = "item")
+
+esem.table <- item.parameters.esem |>
+  gt(groupname_col = "main_factor") |>
+  fmt_number(
+    columns = c(all_of(factors), std_residual, r2),
+    decimals = 2
+  ) |>
+  tab_spanner(label = "Standardized Loadings", columns = all_of(factors)) |>
+  cols_label(
+    item = "Item",
+    std_residual = "Std. Residual Variance",
+    r2 = "R²"
+  ) |>
+  tab_header(
+    title = "Item-Level ESEM Parameter Estimates",
+    subtitle = "Fully standardized loadings, residual variances, and R²"
+  )
+
+esem.table
+
+```
+
+The fully standardized factor loadings ranged from `r round(min(loadings.esem$std_loading), 2)` to `r round(max(loadings.esem$std_loading), 2)`. All loadings on the two desire factors were `r if (all(loadings.esem$std_loading[loadings.esem$factor %in% c("sol.desire", "dy.desire")] > 0)) "positive, so higher desire-factor scores indicate lower desire" else "not uniformly positive; signs of desire-factor correlations should be interpreted with care"`.
+
+### Latent Factor Correlations
+
+The ESEM latent correlation matrix is shown in Table 6.
+
+#### Table 6.
+
+```{r, esem-factor-correlation-matrix}
+#| echo: false
+
+factor.correlations.esem <- lavInspect(
+  esem.fit,
+  "cor.lv"
+)
+
+factor.correlations.esem |>
+  as.data.frame() |>
+  rownames_to_column("Factor") |>
+  gt(rowname_col = "Factor") |>
+  fmt_number(
+    columns = everything(),
+    decimals = 2
+  ) |>
+  tab_header(
+    title = "Latent Factor Correlations"
+  )
+```
+
+## Latent Factor Correlations: CFA vs. ESEM
+
+Table 7 compares the latent correlations in the CFA and ESEM.
+
+```{r, esem-cor-compare}
+#| echo: false
+
+cfa.cors <- lavInspect(hitop.fit, "cor.lv") |>
+  unclass() |>
+  as_tibble(rownames = "factor1") |>
+  pivot_longer(-factor1, names_to = "factor2", values_to = "CFA") |>
+  filter(match(factor1, factors) < match(factor2, factors))
+
+esem.cors <- lavInspect(esem.fit, "cor.lv") |>
+  unclass() |>
+  as_tibble(rownames = "factor1") |>
+  pivot_longer(-factor1, names_to = "factor2", values_to = "ESEM") |>
+  filter(match(factor1, factors) < match(factor2, factors))
+
+cor.compare <- cfa.cors |>
+  left_join(esem.cors, by = c("factor1", "factor2")) |>
+  mutate(change = ESEM - CFA)
+```
+
+#### Table 7.
+
+```{r}
+#| echo: false
+cor.compare |>
+  gt() |>
+  fmt_number(c(CFA, ESEM, change), decimals = 2) |>
+  tab_header(title = "Latent Correlations: CFA vs. ESEM")
+```
+
+### Loadings and Cross-Loadings
+
+#### Table 8.
+
+```{r, esem loadings}
+#| echo: false
+
+esem.loadings <- standardizedSolution(esem.fit) |>
+  filter(op == "=~") |>
+  select(factor = lhs, item = rhs, std = est.std, se, pvalue) |>
+  left_join(item.map, by = "item") |>
+  mutate(type = if_else(factor == main_factor, "main", "cross"))
+
+# cross-loadings between the sexual and mood domains
+sexual <- c("sol.desire", "dy.desire", "sex.distress")
+mood <- c("anx", "dep")
+
+key.cross <- esem.loadings |>
+  filter(
+    type == "cross",
+    (main_factor %in% sexual & factor %in% mood) |
+      (main_factor %in% mood & factor %in% sexual)
+  ) |>
+  arrange(desc(abs(std)))
+
+key.cross |>
+  gt() |>
+  fmt_number(c(std, se), decimals = 2) |>
+  fmt_number(pvalue, decimals = 3) |>
+  tab_header(title = "Sexual ↔ Mood Cross-Loadings (ESEM)")
+```
+
+#### Table 9.
+
+```{r}
+# cross-loadings between anxiety and depression
+mood.cross <- esem.loadings |>
+  filter(type == "cross", main_factor %in% mood, factor %in% mood) |>
+  arrange(desc(abs(std)))
+
+mood.cross |>
+  gt() |>
+  fmt_number(c(std, se), decimals = 2) |>
+  fmt_number(pvalue, decimals = 3) |>
+  tab_header(title = "Anxiety ↔ Depression Cross-Loadings (ESEM)")
+
+```
+
+```{r, inline values esem}
+#| echo: false
+
+anxdep_cfa   <- round(cor.compare$CFA[cor.compare$factor1 == "anx" & cor.compare$factor2 == "dep"], 2)
+anxdep_esem  <- round(cor.compare$ESEM[cor.compare$factor1 == "anx" & cor.compare$factor2 == "dep"], 2)
+distdep_cfa  <- round(cor.compare$CFA[cor.compare$factor1 == "sex.distress" & cor.compare$factor2 == "dep"], 2)
+distdep_esem <- round(cor.compare$ESEM[cor.compare$factor1 == "sex.distress" & cor.compare$factor2 == "dep"], 2)
+desire_change_max <- round(max(abs(cor.compare$change[cor.compare$factor1 %in% c("sol.desire", "dy.desire") | cor.compare$factor2 %in% c("sol.desire", "dy.desire")])), 2)
+dy_dist_cfa  <- round(cor.compare$CFA[cor.compare$factor1 == "dy.desire" & cor.compare$factor2 == "sex.distress"], 2)
+sol_dist_cfa <- round(cor.compare$CFA[cor.compare$factor1 == "sol.desire" & cor.compare$factor2 == "sex.distress"], 2)
+
+mood_cross_n   <- nrow(mood.cross)
+mood_cross_min <- round(min(mood.cross$std), 2)
+mood_cross_max <- round(max(mood.cross$std), 2)
+
+fsfi1_anx <- round(key.cross$std[key.cross$item == "FSFI_5point_1" & key.cross$factor == "anx"], 2)
+fsfi2_anx <- round(key.cross$std[key.cross$item == "FSFI_5point_2" & key.cross$factor == "anx"], 2)
+fsfi1_dep <- round(key.cross$std[key.cross$item == "FSFI_5point_1" & key.cross$factor == "dep"], 2)
+fsfi2_dep <- round(key.cross$std[key.cross$item == "FSFI_5point_2" & key.cross$factor == "dep"], 2)
+sdi7_anx  <- round(key.cross$std[key.cross$item == "Dyadic_SDI_7" & key.cross$factor == "anx"], 2)
+sdi7_dep  <- round(key.cross$std[key.cross$item == "Dyadic_SDI_7" & key.cross$factor == "dep"], 2)
+distress_cross_max <- round(max(abs(key.cross$std[key.cross$main_factor == "sex.distress"])), 2)
+```
+
+Allowing cross-loadings changed several latent correlations (Table 7). The anxiety–depression correlation fell from *r* = `r anxdep_cfa` in the CFA to `r anxdep_esem` in the ESEM, and the sexual distress–depression correlation from `r distdep_cfa` to `r distdep_esem`. Correlations involving the desire factors changed by `r desire_change_max` or less. Desire was also largely unrelated to sexual distress (dyadic *r* = `r dy_dist_cfa`; solitary *r* = `r sol_dist_cfa`).
+
+The clearest cross-loadings were within the mood domain (Table 9). All `r mood_cross_n` anxiety and depression cross-loadings onto the other mood factor were positive (λ = `r mood_cross_min` to `r mood_cross_max`), accounting for the drop in the anxiety–depression correlation and suggesting a shared internalizing dimension (Morin et al., 2016).
+
+Cross-loadings between the sexual and mood domains followed a different pattern (Table 8). The two FSFI desire items loaded positively on anxiety (λ = `r fsfi1_anx` and `r fsfi2_anx`) and negatively on depression (λ = `r fsfi1_dep` and `r fsfi2_dep`), and several SDI-2 dyadic items showed the reverse (e.g., item 7: λ = `r sdi7_anx` on anxiety and `r sdi7_dep` on depression). Opposite-signed loadings on two highly overlapping factors indicate a contrast between anxiety and depression rather than a substantive association with mood overall. Sexual distress items showed smaller cross-loadings of mixed sign (\|λ\| ≤ `r distress_cross_max`). Given the substantial within-mood cross-loadings and the theoretical expectation of a broad internalizing dimension (Conway et al., 2019), bifactor models were estimated next to separate general from specific variance.
+
+## Bifactor CFA
+
+```{r, specify bifactor CFA}
+#| echo: false
+
+# bifactor CFA
+
+bi.cfa.script <- '
+  G =~ Solo_SDI_3 + Solo_SDI_10 + Solo_SDI_11 +
+  FSFI_5point_1 + FSFI_5point_2 + Dyadic_SDI_1 +  Dyadic_SDI_2 +
+  Dyadic_SDI_4 + Dyadic_SDI_5 + Dyadic_SDI_6 + Dyadic_SDI_7 + 
+  Dyadic_SDI_8 + Dyadic_SDI_9 + SDSR_1 + SDSR_2 + SDSR_3 + 
+  SDSR_4 + SDSR_5 + SDSR_6 + SDSR_7 + SDSR_8 + SDSR_9 + 
+  SDSR_10 + SDSR_11 + SDSR_12 + SDSR_13 + GAD7_1 + GAD7_2 + 
+  GAD7_3 + GAD7_4 + GAD7_5 + GAD7_6 + GAD7_7 + PHQ9_1 + PHQ9_2 + 
+  PHQ9_3 + PHQ9_4 + PHQ9_5 + PHQ9_6 + PHQ9_7 + PHQ9_8 + PHQ9_9
+sol.desire =~ Solo_SDI_3 + Solo_SDI_10 + Solo_SDI_11 # Solitary Desire
+dy.desire=~ FSFI_5point_1 + FSFI_5point_2 + Dyadic_SDI_1 + Dyadic_SDI_2 + Dyadic_SDI_4 + Dyadic_SDI_5 + 
+  Dyadic_SDI_6 + Dyadic_SDI_7 + Dyadic_SDI_8 + Dyadic_SDI_9 # Dyadic Desire
+sex.distress =~ SDSR_1 + SDSR_2 + SDSR_3 + SDSR_4 + SDSR_5 + 
+  SDSR_6 + SDSR_7 + SDSR_8 + SDSR_9 + SDSR_10 + SDSR_11 + SDSR_12 + SDSR_13 # Sexual Distress
+anx =~ GAD7_1 + GAD7_2 + GAD7_3 + GAD7_4 + GAD7_5 + GAD7_6 + GAD7_7  # Anxiety
+dep =~ PHQ9_1 + PHQ9_2 + PHQ9_3 + PHQ9_4 + PHQ9_5 + PHQ9_6 + PHQ9_7 + PHQ9_8 + PHQ9_9 # Depression
+
+# shared attractive-person content beyond dyadic desire
+Dyadic_SDI_5 ~~ Dyadic_SDI_6
+
+'
+
+```
+
+```{r, bicfa fit}
+#| echo: false
+#| cache: TRUE
+
+bi.cfa.fit <- cfa(
+  model = bi.cfa.script,
+  data = data_clean,
+  ordered = items,
+  estimator = "WLSMV",
+  missing = "pairwise",
+  std.lv = TRUE,
+  orthogonal = TRUE)
+
+#lavInspect(bi.cfa.fit, "cor.lv") 
+
+saveRDS(bi.cfa.fit, "bicfa_fit.rds")
+
+```
+
+```{r, bicfa summary}
+#| echo: false
+
+#summary( bi.cfa.fit, standardized = TRUE, fit.measures = TRUE, rsquare = TRUE)
+
+
+```
+
+### Global Model Fit
+
+```{r, extract-fit-bicfa}
+#| echo: false
+
+fit_bicfa <- fitMeasures(bi.cfa.fit)
+
+chisq_bicfa <- fit_bicfa["chisq.scaled"]
+fit_bicfa_df <- fit_bicfa["df.scaled"]
+pvalue_bicfa <- fit_bicfa["pvalue.scaled"]
+cfi_bicfa <- fit_bicfa["cfi.robust"]
+tli_bicfa <- fit_bicfa["tli.robust"]
+rmsea_bicfa <- fit_bicfa["rmsea.robust"]
+rmsea.lower_bicfa <- fit_bicfa["rmsea.ci.lower.robust"]
+rmsea.upper_bicfa <- fit_bicfa["rmsea.ci.upper.robust"]
+srmr_bicfa <- fit_bicfa["srmr"]
+```
+
+The bifactor CFA produced a chi-square test of model fit of $\chi^2(`r round(fit_bicfa_df, 0)`) = `r round(chisq_bicfa, 2)`$, *p* `r ifelse(pvalue_bicfa < .001, "< .001", paste("=", round(pvalue_bicfa, 3)))`. Approximate fit indices were CFI = `r round(cfi_bicfa, 3)`, TLI = `r round(tli_bicfa, 3)`, RMSEA = `r round(rmsea_bicfa, 3)`, 90% CI \[`r round(rmsea.lower_bicfa, 3)`, `r round(rmsea.upper_bicfa, 3)`\], and SRMR = `r round(srmr_bicfa, 3)` as seen in Table 10.
+
+#### Table 10
+
+```{r, bicfa table}
+#| echo: false
+
+fit.bicfa.table <- tibble(
+  Index = c(
+    "Chi-square",
+    "df",
+    "p",
+    "CFI",
+    "TLI",
+    "RMSEA",
+    "RMSEA 90% CI",
+    "SRMR"
+  ),
+  Value = c(
+    round(chisq_bicfa, 2),
+    round(fit_bicfa_df, 0),
+    ifelse(pvalue_bicfa < .001, "< .001", round(pvalue_bicfa, 3)),
+    round(cfi_bicfa, 3),
+    round(tli_bicfa, 3),
+    round(rmsea_bicfa, 3),
+    paste0("[", round(rmsea.lower_bicfa, 3), ", ", round(rmsea.upper_bicfa, 3), "]"),
+    round(srmr_bicfa, 3)
+  )
+)
+
+fit.bicfa.table |>
+  gt() |>
+  tab_header(
+    title = "Global Fit"
+  )
+```
+
+### Parameter Estimates
+
+Item-level estimates for the ESEM are shown in Table 11.
+
+#### Table 11
+
+```{r, bicfa-extract-parameters}
+#| echo: false
+
+parameters.bicfa <- parameterEstimates(
+ bi.cfa.fit,
+  standardized = TRUE
+)
+
+# item-parameter-table
+
+# Fully standardized factor loadings
+loadings.bicfa<- parameters.bicfa |>
+  filter(op == "=~") |>
+  transmute(
+    factor = lhs,
+    item = rhs,
+    std_loading = std.all
+  )
+
+# Item thresholds (ordered items have thresholds, not intercepts)
+thresholds.bicfa <- parameters.bicfa |>
+  filter(op == "|") |>
+  group_by(item = lhs) |>
+  summarise(
+    thresholds = paste(round(est, 2), collapse = ", "),
+    .groups = "drop"
+  )
+
+# Fully standardized residual variances
+residuals.bicfa <- parameters.bicfa |>
+  filter(
+    op == "~~",
+    lhs == rhs,
+    lhs %in% loadings.bicfa$item
+  ) |>
+  transmute(
+    item = lhs,
+    std_residual = std.all
+  )
+
+# R-squared / communalities
+r2.bicfa <- inspect(bi.cfa.fit, "r2")
+
+communalities.bicfa <- tibble(
+  item = names(r2.bicfa),
+  r2 = as.numeric(r2.bicfa)
+)
+
+# Combine all item-level information
+# Wide loading matrix: one row per item, one column per factor
+item.parameters.bicfa <- loadings.bicfa |>
+  pivot_wider(names_from = factor, values_from = std_loading) |>
+  left_join(item.map, by = "item") |>
+  left_join(residuals.bicfa, by = "item") |>
+  left_join(communalities.bicfa, by = "item")
+
+bicfa.table <- item.parameters.bicfa |>
+  gt(groupname_col = "main_factor") |>
+  fmt_number(
+    columns = c(all_of(factors), std_residual, r2),
+    decimals = 2
+  ) |>
+  tab_spanner(label = "Standardized Loadings", columns = all_of(factors)) |>
+  cols_label(
+    item = "Item",
+    std_residual = "Std. Residual Variance",
+    r2 = "R²"
+  ) |>
+  tab_header(
+    title = "Item-Level BICFA Parameter Estimates",
+    subtitle = "Fully standardized loadings, residual variances, and R²"
+  )
+
+bicfa.table
+
+```
+
+Should i report anything here
+
+## Bifactor ESEM Model
+
+```{r, biesem-specify-model}
+#| echo: true 
+
+biesem.script <- '
+# allows all items to rotate together and load and crossload freely
+
+efa("bi")*G +
+efa("bi")*sol.desire +
+efa("bi")*dy.desire +
+efa("bi")*sex.distress +
+efa("bi")*anx +
+efa("bi")*dep =~
+  Solo_SDI_3 + Solo_SDI_10 + Solo_SDI_11 +
+  FSFI_5point_1 + FSFI_5point_2 + Dyadic_SDI_1 +  Dyadic_SDI_2 +
+  Dyadic_SDI_4 + Dyadic_SDI_5 + Dyadic_SDI_6 + Dyadic_SDI_7 + 
+  Dyadic_SDI_8 + Dyadic_SDI_9 + SDSR_1 + SDSR_2 + SDSR_3 + 
+  SDSR_4 + SDSR_5 + SDSR_6 + SDSR_7 + SDSR_8 + SDSR_9 + 
+  SDSR_10 + SDSR_11 + SDSR_12 + SDSR_13 + GAD7_1 + GAD7_2 + 
+  GAD7_3 + GAD7_4 + GAD7_5 + GAD7_6 + GAD7_7 + PHQ9_1 + PHQ9_2 + 
+  PHQ9_3 + PHQ9_4 + PHQ9_5 + PHQ9_6 + PHQ9_7 + PHQ9_8 + PHQ9_9
+  
+# regressions among factors in the same EFA block are not identified
+# (the rotation needs their correlations free); would need ESEM-within-CFA
+
+# shared attractive-person content beyond dyadic desire
+Dyadic_SDI_5 ~~ Dyadic_SDI_6
+'
+```
+
+```{r}
+#| echo: false
+bi.factors <- c("G", factors)
+
+
+# target matrix, recomended by marsh morin et al: NA = main loading (free), 0 = cross-loading (rotated toward 0), could do geomin insteaad but i have a hypothesizzed structure
+# free (NA) wherever the CFA estimated a loading, 0 wherever it fixed one. pull them toward 0 and see what emerges anyway
+target <- ifelse(lavInspect(hitop.fit, "free")$lambda > 0, NA, 0)
+bi.target <-cbind(G = NA, target)
+
+```
+
+```{r, biesem fit}
+#| echo: false
+#| cache: TRUE
+
+biesem.fit <- sem(
+  model = biesem.script,
+  data = data_clean,
+  ordered = items,
+  estimator = "WLSMV",
+  missing = "pairwise",
+  rotation = "target",
+  rotation.args = list(target = bi.target, orthogonal = TRUE)
+)
+saveRDS(biesem.fit, "biesem_fit.rds")
+
+```
+
+```{r, bifactor esem check}
+#| echo: false
+
+# factors should be uncorrelated (identity matrix)
+#lavInspect(biesem.fit, "cor.lv") |> round(2)
+```
+
+```{r, biesem summary}
+#| echo: false
+
+#summary(biesem.fit, standardized = TRUE, fit.measures = TRUE, rsquare = TRUE)
+
+```
+
+### Global Model Fit
+
+```{r, biesem fit extraction}
+#| echo: false
+
+fit_biesem <- fitMeasures(biesem.fit)
+
+chisq_biesem <- fit_biesem["chisq.scaled"]
+fit_biesem_df <- fit_biesem["df.scaled"]
+pvalue_biesem <- fit_biesem["pvalue.scaled"]
+cfi_biesem <- fit_biesem["cfi.robust"]
+tli_biesem <- fit_biesem["tli.robust"]
+rmsea_biesem <- fit_biesem["rmsea.robust"]
+rmsea.lower_biesem <- fit_biesem["rmsea.ci.lower.robust"]
+rmsea.upper_biesem <- fit_biesem["rmsea.ci.upper.robust"]
+srmr_biesem <- fit_biesem["srmr"]
+```
+
+The bifactor ESEM produced a chi-square test of model fit of $\chi^2(`r round(fit_biesem_df, 0)`) = `r round(chisq_biesem, 2)`$, *p* `r ifelse(pvalue_biesem < .001, "< .001", paste("=", round(pvalue_biesem, 3)))`. Approximate fit indices were CFI = `r round(cfi_biesem, 3)`, TLI = `r round(tli_biesem, 3)`, RMSEA = `r round(rmsea_biesem, 3)`, 90% CI \[`r round(rmsea.lower_biesem, 3)`, `r round(rmsea.upper_biesem, 3)`\], and SRMR = `r round(srmr_biesem, 3)` as seen in Table 12.
+
+#### Table 12
+
+```{r, biesem fit table}
+#| echo: false
+
+fit.biesem.table <- tibble(
+  Index = c(
+    "Chi-square",
+    "df",
+    "p",
+    "CFI",
+    "TLI",
+    "RMSEA",
+    "RMSEA 90% CI",
+    "SRMR"
+  ),
+  Value = c(
+    round(chisq_biesem, 2),
+    round(fit_biesem_df, 0),
+    ifelse(pvalue_biesem < .001, "< .001", round(pvalue_biesem, 3)),
+    round(cfi_biesem, 3),
+    round(tli_biesem, 3),
+    round(rmsea_biesem, 3),
+    paste0("[", round(rmsea.lower_biesem, 3), ", ", round(rmsea.upper_biesem, 3), "]"),
+    round(srmr_biesem, 3)
+  )
+)
+
+fit.biesem.table |>
+  gt() |>
+  tab_header(
+    title = "Global Fit"
+  )
+```
+
+### Parameter Estimates
+
+Item-level estimates for the ESEM are shown in Table 13.
+
+#### Table 13
+
+```{r, biesem-extract-parameters}
+#| echo: false
+
+parameters.biesem <- parameterEstimates(
+ biesem.fit,
+  standardized = TRUE
+)
+
+# item-parameter-table
+
+# Fully standardized factor loadings
+loadings.biesem <- parameters.biesem |>
+  filter(op == "=~") |>
+  transmute(
+    factor = lhs,
+    item = rhs,
+    std_loading = std.all
+  )
+
+# Item thresholds (ordered items have thresholds, not intercepts)
+thresholds.biesem <- parameters.biesem |>
+  filter(op == "|") |>
+  group_by(item = lhs) |>
+  summarise(
+    thresholds = paste(round(est, 2), collapse = ", "),
+    .groups = "drop"
+  )
+
+# Fully standardized residual variances
+residuals.biesem <- parameters.biesem |>
+  filter(
+    op == "~~",
+    lhs == rhs,
+    lhs %in% loadings.biesem$item
+  ) |>
+  transmute(
+    item = lhs,
+    std_residual = std.all
+  )
+
+# R-squared / communalities
+r2.biesem <- inspect(biesem.fit, "r2")
+
+communalities.biesem <- tibble(
+  item = names(r2.biesem),
+  r2 = as.numeric(r2.biesem)
+)
+
+# Combine all item-level information
+# Wide loading matrix: one row per item, one column per factor
+item.parameters.biesem <- loadings.biesem |>
+  pivot_wider(names_from = factor, values_from = std_loading) |>
+  left_join(item.map, by = "item") |>
+  left_join(residuals.biesem, by = "item") |>
+  left_join(communalities.biesem, by = "item")
+
+biesem.table <- item.parameters.biesem |>
+  gt(groupname_col = "main_factor") |>
+  fmt_number(
+    columns = c(all_of(factors), std_residual, r2),
+    decimals = 2
+  ) |>
+  tab_spanner(label = "Standardized Loadings", columns = all_of(factors)) |>
+  cols_label(
+    item = "Item",
+    std_residual = "Std. Residual Variance",
+    r2 = "R²"
+  ) |>
+  tab_header(
+    title = "Item-Level ESEM Parameter Estimates",
+    subtitle = "Fully standardized loadings, residual variances, and R²"
+  )
+
+biesem.table
+
+```
+
+## Loadings and Cross-Loadings
+
+```{r, bisem loadings}
+#| echo: false
+#| output: false
+
+# cross-loadings between the sexual and mood domains
+sexual <- c("sol.desire", "dy.desire", "sex.distress")
+mood <- c("anx", "dep")
+
+biesem.std <- standardizedSolution(biesem.fit) |>
+  filter(op == "=~") |>
+  select(factor = lhs, item = rhs, std = est.std, se, pvalue) |>
+  left_join(item.map, by = "item")
+
+# G loadings: do distress items load more on G than desire items?
+biesem.std |>
+  filter(factor == "G") |>
+  group_by(main_factor) |>
+  summarise(mean_G = mean(std), min_G = min(std), max_G = max(std)) |>
+  arrange(desc(mean_G))
+
+# main loadings on each specific factor, after G is accounted for
+biesem.std |>
+  filter(factor == main_factor) |>
+  group_by(main_factor) |>
+  summarise(mean_S = mean(std), min_S = min(std), max_S = max(std))
+
+# desire/distress <-> mood
+biesem.std |>
+  filter(factor != "G", factor != main_factor,
+         (main_factor %in% sexual & factor %in% mood) |
+         (main_factor %in% mood & factor %in% sexual)) |>
+  filter(abs(std) >= .10) |>
+  arrange(desc(abs(std)))
+
+# standardized loadings (items x factors) and residual variances
+lambda <- lavInspect(biesem.fit, "std")$lambda
+theta  <- diag(lavInspect(biesem.fit, "std")$theta)
+
+# ECV: share of common variance explained by G
+ecv <- sum(lambda[, "G"]^2) / sum(lambda^2)
+
+# omega-H: reliability of total scores due to G alone
+spec <- c("sol.desire", "dy.desire", "sex.distress", "anx", "dep")
+omega_h <- sum(lambda[, "G"])^2 /
+  (sum(lambda[, "G"])^2 + sum(colSums(lambda[, spec])^2) + sum(theta))
+
+# omega-HS: reliability of each subscale due to its specific factor alone
+sol_items  <- item.map$item[item.map$main_factor == "sol.desire"]
+dy_items   <- item.map$item[item.map$main_factor == "dy.desire"]
+dist_items <- item.map$item[item.map$main_factor == "sex.distress"]
+anx_items  <- item.map$item[item.map$main_factor == "anx"]
+dep_items  <- item.map$item[item.map$main_factor == "dep"]
+
+omega_hs <- c(
+  sol.desire   = sum(lambda[sol_items, "sol.desire"])^2 /
+                 (sum(colSums(lambda[sol_items, ])^2) + sum(theta[sol_items])),
+  dy.desire    = sum(lambda[dy_items, "dy.desire"])^2 /
+                 (sum(colSums(lambda[dy_items, ])^2) + sum(theta[dy_items])),
+  sex.distress = sum(lambda[dist_items, "sex.distress"])^2 /
+                 (sum(colSums(lambda[dist_items, ])^2) + sum(theta[dist_items])),
+  anx          = sum(lambda[anx_items, "anx"])^2 /
+                 (sum(colSums(lambda[anx_items, ])^2) + sum(theta[anx_items])),
+  dep          = sum(lambda[dep_items, "dep"])^2 /
+                 (sum(colSums(lambda[dep_items, ])^2) + sum(theta[dep_items]))
+)
+
+```
+
+#### Table 14.
+
+```{r, biesem summary table}
+#| echo: false
+
+construct_labels <- c(
+  anx = "Anxiety", dep = "Depression", sex.distress = "Sexual distress",
+  dy.desire = "Dyadic desire", sol.desire = "Solitary desire"
+)
+
+g_summary <- biesem.std |>
+  filter(factor == "G") |>
+  group_by(main_factor) |>
+  summarise(mean_G = mean(std), min_G = min(std), max_G = max(std), .groups = "drop")
+
+s_summary <- biesem.std |>
+  filter(factor == main_factor) |>
+  group_by(main_factor) |>
+  summarise(mean_S = mean(std), .groups = "drop")
+
+bi_summary <- g_summary |>
+  left_join(s_summary, by = "main_factor") |>
+  mutate(
+    omega_hs  = unname(omega_hs[main_factor]),
+    Construct = unname(construct_labels[main_factor])
+  ) |>
+  arrange(desc(mean_G))
+
+bi_summary |>
+  mutate(G_range = paste0(round(mean_G, 2), " [", round(min_G, 2), ", ", round(max_G, 2), "]")) |>
+  select(Construct, G_range, mean_S, omega_hs) |>
+  gt() |>
+  fmt_number(c(mean_S, omega_hs), decimals = 2) |>
+  cols_label(G_range = "Mean G loading [range]", mean_S = "Mean specific loading", omega_hs = "ωHS") |>
+  tab_header(title = "Bifactor ESEM Loadings and Reliability by Construct") |>
+  tab_source_note(md(str_c(
+    "*Note.* ECV = ", round(ecv, 2), "; ωH = ", round(omega_h, 2),
+    ". Omega coefficients assume a pure bifactor structure and are approximate in the presence of cross-loadings. Higher desire scores indicate lower desire."
+  )))
+
+g_anx  <- round(g_summary$mean_G[g_summary$main_factor == "anx"], 2)
+g_dep  <- round(g_summary$mean_G[g_summary$main_factor == "dep"], 2)
+g_dist <- round(g_summary$mean_G[g_summary$main_factor == "sex.distress"], 2)
+g_dy   <- round(g_summary$mean_G[g_summary$main_factor == "dy.desire"], 2)
+g_sol  <- round(g_summary$mean_G[g_summary$main_factor == "sol.desire"], 2)
+
+ohs_anx  <- round(unname(omega_hs["anx"]), 2)
+ohs_dep  <- round(unname(omega_hs["dep"]), 2)
+ohs_dist <- round(unname(omega_hs["sex.distress"]), 2)
+ohs_dy   <- round(unname(omega_hs["dy.desire"]), 2)
+ohs_sol  <- round(unname(omega_hs["sol.desire"]), 2)
+ecv_r    <- round(ecv, 2)
+omegah_r <- round(omega_h, 2)
+
+fsfi1_dep_bi <- round(biesem.std$std[biesem.std$item == "FSFI_5point_1" & biesem.std$factor == "dep"], 2)
+fsfi2_dep_bi <- round(biesem.std$std[biesem.std$item == "FSFI_5point_2" & biesem.std$factor == "dep"], 2)
+```
+
+The general factor was driven primarily by the mood items (Table 14). Anxiety and depression items loaded strongly on it (mean λ = `r g_anx` and `r g_dep`), sexual distress items modestly (mean λ = `r g_dist`), and desire items weakly and in the opposite direction (mean λ = `r g_dy` for dyadic and `r g_sol` for solitary desire). Once the general factor was modelled, the anxiety and depression specific factors retained little reliable variance (ω~HS~ = `r ohs_anx` and `r ohs_dep`), suggesting that the two form largely one internalizing dimension in this sample. In contrast, the specific factors for sexual distress (ω~HS~ = `r ohs_dist`), dyadic desire (`r ohs_dy`), and solitary desire (`r ohs_sol`) remained strong and well defined. The general factor accounted for `r round(ecv * 100)`% of the common variance (ECV = `r ecv_r`; ω~H~ = `r omegah_r`), so the item set as a whole was not dominated by a single factor. After accounting for the general factor, both FSFI desire items loaded on the depression-specific factor (λ = `r fsfi1_dep_bi` and `r fsfi2_dep_bi`); because this specific factor retained little reliable variance, this pattern is interpreted cautiously. The bifactor CFA (Table 11) showed the same overall pattern of general-factor loadings.
+
+### Model Comparison
+
+#### Table 15.
+
+```{r, model comparison table}
+#| echo: false
+
+fit.indices <- c(
+  "chisq.scaled", "df.scaled",
+  "cfi.robust", "tli.robust",
+  "rmsea.robust", "rmsea.ci.lower.robust", "rmsea.ci.upper.robust",
+  "srmr"
+)
+
+comparison.table <- bind_rows(
+  CFA  = unclass(fitMeasures(hitop.fit, fit.indices)),
+  BiCFA = unclass(fitMeasures(bi.cfa.fit, fit.indices)),
+  ESEM = unclass(fitMeasures(esem.fit,  fit.indices)),
+  BiESEM = unclass(fitMeasures(biesem.fit, fit.indices)),
+  .id = "Model"
+)
+
+comparison.table |>
+  gt() |>
+  fmt_number(columns = chisq.scaled, decimals = 2) |>
+  fmt_number(columns = df.scaled, decimals = 0) |>
+  fmt_number(
+    columns = c(cfi.robust, tli.robust, rmsea.robust,
+                rmsea.ci.lower.robust, rmsea.ci.upper.robust, srmr),
+    decimals = 3
+  ) |>
+  cols_merge(
+    columns = c(rmsea.robust, rmsea.ci.lower.robust, rmsea.ci.upper.robust),
+    pattern = "{1} [{2}, {3}]"
+  ) |>
+  cols_label(
+    chisq.scaled = "χ²",
+    df.scaled = "df",
+    cfi.robust = "CFI",
+    tli.robust = "TLI",
+    rmsea.robust = "RMSEA [90% CI]",
+    srmr = "SRMR"
+  ) |>
+  tab_header(title = "Comparison of CFA, Bifactor CFA, ESEM, and BiFactor ESEM Models") |>
+  tab_source_note("χ² is the scaled (WLSMV) statistic; CFI, TLI, and RMSEA are robust versions.")
+
+```
+
+```{r, inline values comparison}
+#| echo: false
+
+cfa_cfi     <- round(comparison.table$cfi.robust[comparison.table$Model == "CFA"], 3)
+esem_cfi    <- round(comparison.table$cfi.robust[comparison.table$Model == "ESEM"], 3)
+biesem_cfi  <- round(comparison.table$cfi.robust[comparison.table$Model == "BiESEM"], 3)
+cfa_tli     <- round(comparison.table$tli.robust[comparison.table$Model == "CFA"], 3)
+esem_tli    <- round(comparison.table$tli.robust[comparison.table$Model == "ESEM"], 3)
+biesem_tli  <- round(comparison.table$tli.robust[comparison.table$Model == "BiESEM"], 3)
+cfa_rmsea   <- round(comparison.table$rmsea.robust[comparison.table$Model == "CFA"], 3)
+esem_rmsea  <- round(comparison.table$rmsea.robust[comparison.table$Model == "ESEM"], 3)
+biesem_rmsea <- round(comparison.table$rmsea.robust[comparison.table$Model == "BiESEM"], 3)
+cfa_srmr    <- round(comparison.table$srmr[comparison.table$Model == "CFA"], 3)
+esem_srmr   <- round(comparison.table$srmr[comparison.table$Model == "ESEM"], 3)
+biesem_srmr <- round(comparison.table$srmr[comparison.table$Model == "BiESEM"], 3)
+```
+
+None of the four models met conventional cutoffs for good fit, but the bifactor ESEM model fit best (CFI = `r biesem_cfi`, TLI = `r biesem_tli`, RMSEA = `r biesem_rmsea`, SRMR = `r biesem_srmr`; Table 15). Freeing all cross-loadings (CFA → ESEM) sharply reduced SRMR (`r cfa_srmr` → `r esem_srmr`) but barely changed CFI (`r cfa_cfi` → `r esem_cfi`), while TLI (`r cfa_tli` → `r esem_tli`) and RMSEA (`r cfa_rmsea` → `r esem_rmsea`) worsened. Adding a general factor produced the largest improvement. Because bifactor models tend to fit well regardless of the true structure (Bonifay et al., 2017), the bifactor ESEM parameter estimates were examined next.
+
+## Measurement Invariance
+
+```{r, data set up}
+#| echo: false
+data_group <- data_clean |>
+  filter(!is.na(Group)) |>
+  mutate(Group = factor(Group))
+
+#table(data_group$Group)
+```
+
+Multi-group ordinal models require every response category to be observed in every group, so category frequencies were checked within each group.
+
+```{r, multigroup sparseness}
+#| echo: false
+
+empty_cats <- data_group |>
+  select(Group, all_of(items)) |>
+  pivot_longer(-Group, names_to = "item", values_to = "value") |>
+  filter(!is.na(value)) |>
+  mutate(value = factor(value)) |>
+  count(Group, item, value, .drop = FALSE) |>
+  # keep only categories used by someone in the full sample
+  group_by(item, value) |>
+  filter(sum(n) > 0) |>
+  ungroup() |>
+  filter(n < 5) |>
+  arrange(item, value, Group)
+
+#none are empty
+```
+
+
+### Measurement invariance (CFA, ordinal)
+
+#### Table 16
+
+```{r, multigroup invariance}
+#| echo: false
+#| cache: true
+
+
+#mi.configural <- measEq.syntax(configural.model = hitop.script, data = data_group, ordered = items, parameterization = "delta", ID.fac = "std.lv", ID.cat = "Wu.Estabrook.2016", group = "Group", estimator = "WLSMV", missing = "pairwise",return.fit = TRUE)
+
+#mi.thresholds <- measEq.syntax(configural.model = hitop.script, data = data_group, ordered = items, parameterization = "delta", ID.fac = "std.lv", ID.cat = "Wu.Estabrook.2016", group = "Group", estimator = "WLSMV", missing = "pairwise", group.equal = "thresholds", return.fit = TRUE)
+
+#mi.metric <- measEq.syntax(configural.model = hitop.script, data = data_group, ordered = items, parameterization = "delta", ID.fac = "std.lv", ID.cat = "Wu.Estabrook.2016", group = "Group", estimator = "WLSMV", missing = "pairwise", group.equal = c("thresholds", "loadings"),return.fit = TRUE)
+
+#mi.scalar <- measEq.syntax(configural.model = hitop.script, data = data_group, ordered = items, parameterization = "delta", ID.fac = "std.lv", ID.cat = "Wu.Estabrook.2016", group = "Group", estimator = "WLSMV", missing = "pairwise", group.equal = c("thresholds", "loadings", "intercepts"), return.fit = TRUE)
+
+#fits <- list(configural = mi.configural, thresholds = mi.thresholds, metric = mi.metric, scalar = mi.scalar)
+#sapply(fits, lavInspect, "converged")
+#sapply(fits, lavInspect, "post.check")
+# saveRDS(fits, "mi_fits.rds")
+
+mi_fits <- readRDS("mi_fits.rds")
+
+mi.configural <- mi_fits$configural
+mi.thresholds <- mi_fits$thresholds
+mi.metric     <- mi_fits$metric
+mi.scalar     <- mi_fits$scalar
+
+
+# fit indices
+mi.table <- sapply(mi_fits, fitMeasures,
+                   c("chisq.scaled", "df.scaled", "cfi.scaled", "tli.scaled",
+                     "rmsea.scaled", "srmr")) |>
+  t() |>
+  as.data.frame() |>
+  rownames_to_column("Model") |>
+  mutate(
+    d_cfi   = cfi.scaled - lag(cfi.scaled),
+    d_rmsea = rmsea.scaled - lag(rmsea.scaled)
+  )
+
+# table
+mi.table |>
+  gt() |>
+  fmt_number(chisq.scaled, decimals = 2) |>
+  fmt_number(df.scaled, decimals = 0) |>
+  fmt_number(c(cfi.scaled, tli.scaled, rmsea.scaled, srmr, d_cfi, d_rmsea), decimals = 3) |>
+  sub_missing(missing_text = "—") |>
+  tab_spanner(label = "Model fit",
+              columns = c(chisq.scaled, df.scaled, cfi.scaled, tli.scaled, rmsea.scaled, srmr)) |>
+  tab_spanner(label = "Change from previous model",
+              columns = c(d_cfi, d_rmsea)) |>
+  cols_label(
+    chisq.scaled = "χ²", df.scaled = "df", cfi.scaled = "CFI", tli.scaled = "TLI",
+    rmsea.scaled = "RMSEA", srmr = "SRMR",
+    d_cfi = "ΔCFI", d_rmsea = "ΔRMSEA"
+  ) |>
+  cols_align("center", columns = -Model) |>
+  tab_header(title = "Measurement Invariance Across Groups") |>
+  tab_source_note(md(
+    "*Note.* WLSMV estimation; χ², CFI, TLI, and RMSEA are scaled versions. Invariance was evaluated with ΔCFI ≥ −.01 and ΔRMSEA ≤ .015 (Chen, 2007); Δ values are the current minus the previous model. N = 1,178 (Both = 464, Mood = 399, SexDys = 315)."
+  ))
+```
+
+```{r, inline values invariance}
+#| echo: false
+
+max_dcfi   <- round(max(abs(mi.table$d_cfi), na.rm = TRUE), 3)
+max_drmsea <- round(max(abs(mi.table$d_rmsea), na.rm = TRUE), 3)
+scalar_holds <- min(mi.table$d_cfi, na.rm = TRUE) >= -.01 & max(mi.table$d_rmsea, na.rm = TRUE) <= .015
+```
+
+Scalar invariance held across the Both, Mood, and Sexual Dysfunction groups (Table 16). ΔCFI was no larger than `r max_dcfi` and ΔRMSEA no larger than `r max_drmsea` in absolute value at any step, well within recommended cutoffs. Item thresholds, loadings, and intercepts can therefore be treated as equivalent across groups, and latent correlations and means can be meaningfully compared. Scaled fit indices tend to be more favourable than the robust indices reported for the pooled models, so the two sets are not directly comparable.
+
+### Latent correlations by group
+
+Latent correlations between the desire and distress factors and the mood factors were extracted from the scalar invariance model for each group (Table 17), and latent means were compared relative to the Mood group (Table 18).
+
+#### Table 17
+
+```{r, multigroup correlations}
+#| echo: false 
+
+factor_labels <- c(
+  sol.desire = "Solitary desire", dy.desire = "Dyadic desire",
+  sex.distress = "Sexual distress", anx = "Anxiety", dep = "Depression"
+)
+
+pairs_of_interest <- tribble(
+  ~f1,            ~f2,
+  "sol.desire",   "anx",
+  "sol.desire",   "dep",
+  "dy.desire",    "anx",
+  "dy.desire",    "dep",
+  "sex.distress", "anx",
+  "sex.distress", "dep"
+)
+
+group_names <- lavInspect(mi.scalar, "group.label")
+
+mg.cors <- standardizedSolution(mi.scalar) |>
+  filter(op == "~~", lhs != rhs, lhs %in% factors, rhs %in% factors) |>
+  mutate(group = group_names[group]) |>
+  select(group, f1 = lhs, f2 = rhs, r = est.std, ci.lower, ci.upper) |>
+  semi_join(pairs_of_interest, by = c("f1", "f2"))
+
+pooled.cors <- standardizedSolution(hitop.fit) |>
+  filter(op == "~~", lhs != rhs, lhs %in% factors, rhs %in% factors) |>
+  transmute(group = "Pooled", f1 = lhs, f2 = rhs, r = est.std, ci.lower, ci.upper) |>
+  semi_join(pairs_of_interest, by = c("f1", "f2"))
+
+bind_rows(pooled.cors, mg.cors) |>
+  mutate(
+    Pair = str_c(factor_labels[f1], " ↔ ", factor_labels[f2]),
+    r_ci = str_c(round(r, 2), " [", round(ci.lower, 2), ", ", round(ci.upper, 2), "]")
+  ) |>
+  select(Pair, group, r_ci) |>
+  pivot_wider(names_from = group, values_from = r_ci) |>
+  select(Pair, Pooled, Mood, Both, SexDys) |>
+  gt() |>
+  tab_spanner(label = "By group", columns = c(Mood, Both, SexDys)) |>
+  tab_header(title = "Latent Correlations Between Desire/Distress and Mood Factors") |>
+  tab_source_note(md(
+    "*Note.* Standardized latent correlations [95% CI]. Pooled values from the five-factor CFA; group values from the scalar invariance model. Higher desire scores indicate lower desire."
+  ))
+```
+
+#### Table 18
+
+```{r, latent means}
+#| echo: false
+
+latent.means <- parameterEstimates(mi.scalar) |>
+  filter(op == "~1", lhs %in% factors) |>
+  mutate(group = group_names[group])
+
+ref_group <- latent.means |>
+  group_by(group) |>
+  summarise(fixed = all(est == 0), .groups = "drop") |>
+  filter(fixed) |>
+  pull(group)
+
+latent.means |>
+  filter(group != ref_group) |>
+  mutate(
+    Factor = factor_labels[lhs],
+    value  = str_c(round(est, 2), " [", round(ci.lower, 2), ", ", round(ci.upper, 2), "]",
+                   if_else(pvalue < .05, "*", ""))
+  ) |>
+  select(Factor, group, value) |>
+  pivot_wider(names_from = group, values_from = value) |>
+  gt() |>
+  tab_header(title = str_c("Latent Means Relative to the ", ref_group, " Group")) |>
+  tab_source_note(md(str_c(
+    "*Note.* Values are latent mean differences in standard-deviation units [95% CI] from the scalar invariance model; the ",
+    ref_group, " group's means are fixed at 0. Higher desire scores indicate lower desire. \\* *p* < .05."
+  )))
+```
+
+```{r, inline numbers}
+#| echo: false
+
+dist_group    <- mg.cors |> filter(f1 == "sex.distress")
+desire_other  <- mg.cors |> filter(f1 %in% c("sol.desire", "dy.desire"), group != "SexDys")
+desire_sexdys <- mg.cors |> filter(f1 %in% c("sol.desire", "dy.desire"), group == "SexDys")
+
+# correlations
+dist_min          <- round(min(dist_group$r), 2)
+dist_max          <- round(max(dist_group$r), 2)
+desire_other_min  <- round(min(desire_other$r), 2)
+desire_other_max  <- round(max(desire_other$r), 2)
+desire_sexdys_min <- round(min(desire_sexdys$r), 2)
+desire_sexdys_max <- round(max(desire_sexdys$r), 2)
+
+# latent means
+sexdys_anx <- round(latent.means$est[latent.means$group == "SexDys" & latent.means$lhs == "anx"], 2)
+sexdys_dep <- round(latent.means$est[latent.means$group == "SexDys" & latent.means$lhs == "dep"], 2)
+sexdys_dy  <- round(latent.means$est[latent.means$group == "SexDys" & latent.means$lhs == "dy.desire"], 2)
+both_anx   <- round(latent.means$est[latent.means$group == "Both" & latent.means$lhs == "anx"], 2)
+both_dep   <- round(latent.means$est[latent.means$group == "Both" & latent.means$lhs == "dep"], 2)
+both_dist  <- round(latent.means$est[latent.means$group == "Both" & latent.means$lhs == "sex.distress"], 2)
+both_dy    <- round(latent.means$est[latent.means$group == "Both" & latent.means$lhs == "dy.desire"], 2)
+both_dy_p <- round(latent.means$pvalue[latent.means$group == "Both" & latent.means$lhs == "dy.desire"], 3)
+```
+
+Sexual distress correlated positively and moderately with anxiety and depression in every group (*r* = `r dist_min` to `r dist_max`; Table 17), with overlapping confidence intervals across groups. In contrast, desire–mood correlations were near zero in the Mood and Both groups (*r* = `r desire_other_min` to `r desire_other_max`) and small and negative in the SexDys group (*r* = `r desire_sexdys_min` to `r desire_sexdys_max`). The consistent link between sexual problems and mood symptoms therefore ran through sexual distress rather than desire itself. Because group membership was defined by the same symptoms being correlated, and no participants without desire or mood difficulties were recruited, the negative desire–mood correlations, particularly in the SexDys group, are consistent with selection effects (Berkson's bias) and are interpreted descriptively.
+
+Latent means are expressed in standard-deviation units relative to the `r ref_group` group (Table 18). Compared with the `r ref_group` group, the SexDys group reported substantially lower anxiety (`r sexdys_anx` *SD*) and depression (`r sexdys_dep` *SD*) and lower dyadic desire (`r sexdys_dy` *SD*), supporting the validity of the self-reported groupings. The Both group reported higher anxiety (`r both_anx` *SD*) and depression (`r both_dep` *SD*) than the Mood group, and markedly higher sexual distress (`r both_dist` *SD*). However, the Both and Mood groups `r if (both_dy_p >= .05) "did not differ" else "differed"` in dyadic desire (`r both_dy` *SD*, *p* = `r both_dy_p`). Thus, what distinguished women reporting both sexual and mood difficulties from those reporting mood difficulties alone was primarily distress about their sexual functioning, not lower desire.
+
+# Discussion
+
+This project asked whether symptoms of sexual desire dysfunction in women overlap with symptoms of anxiety and depression. Across every model, low desire showed little overlap with mood; the link to mood appeared to be driven by sexual distress, which itself was only modestly correlated.
+
+Thus, we can conclude that desire symptoms are distinct from internalizing symptoms. Desire items loaded weakly on the general factor and in the opposite direction from the mood items, and desire correlated near zero or slightly negatively with anxiety and depression. Desire also kept strong, reliable specific factors once the general factor was modelled. In this sample, low desire does not appear to behave like an internalizing symptom.
+
+Sexual distress however, modestly overlapped with internalizing symptoms. Distress items loaded on the general factor more than desire items did, and distress correlated moderately with anxiety and depression in every group, while remaining a strong, distinct factor of its own in bifactor models. The internalizing-relevant part of desire problems may therefore be the distress that accompanies them rather than low desire itself. This matters because distress is a required criterion for female sexual interest/arousal disorder (FSIAD). Some of this overlap may also reflect shared affective wording, as FSDS-R items ask about feeling frustrated, worried, or guilty, prompting those with anxiety or depressive symptoms and those with sexual dysfunction to respond in a similar way to these items. It may also be that women in this sample who did have sexual dysfunction symptoms were subclinical samples, and would not actually meet criteria for diagnosis due to this minimal distress. This finding may be different if assessed in a clinical sample.
+
+Anxiety and depression formed one dimension, correlating strongly. The general factor was essentially an internalizing factor, consistent with HiTOP's grouping of anxiety and depression within one spectrum (Conway et al., 2019).
+
+Interestingly, desire and distress were largely unrelated. Dyadic desire was uncorrelated with sexual distress, and the Both group differed from the Mood group in distress but not in desire. Again because this is not a clinical sample, it may be that participants with low desire were not exactly experiencing distress. It may too be evidence of an established phenomena, that low desire and sexual distress are separable in non-clinical populations (Bancroft et al., 2003).
+
+Finally, measurement invariance held, meaning the measures worked the same across groups. Scalar invariance held across women reporting sexual dysfunction only, mood symptoms only, or both, supporting both the group comparisons and pooling the groups for the main analyses.
+
+## Limitations
+
+**Selection on the outcome** Every participant had desire-related problems, mood problems, or both; however no group had neither. Excluding women low on both dimensions may have skeweed results, meaning that a negative correlation was induced between them, even when they are unrelated or positively related in the population (Westreich, 2012). The small negative desire–mood correlations, strongest in the Sexual Dysfunction group, are exactly what this predicts, so desire-related associations and loadings are likely underestimated. By the same logic, the positive distress–mood association emerged despite a design that pushes correlations downward, which strengthens confidence in it.
+
+**A non-clinical, self-report sample.** Groups were based on self-reported symptoms rather than diagnostic interviews. In women diagnosed with FSIAD, for whom distress is required, desire, distress, and mood may be more closely linked.
+
+**Model fit.** No model met conventional cutoffs for good fit in the pooled sample, so parameter estimates should be interpreted with caution. Ideally, dynamic fit indices would be used to investigate if model misfit was truly present. However, it has been established that bifactor models tend to fit well regardless of the true structure (Bonifay et al., 2017).
+
+**Scope of the invariance tests.** Invariance was tested on the five-factor CFA; whether the cross-loadings and general factor of the bifactor ESEM are invariant across groups was not tested.
+
+**Missing data.** Missing data were minimal and handled with pairwise deletion; multiple imputation would be preferable (Shi et al., 2020).
+
+## Future directions
+
+In the future, it would be helpful to examine these associations in women with clinically diagnosed FSIAD, or with probable diagnoses based on established cutoffs (e.g., FSFI desire domain ≤ 5, Gerstenberger et al., 2010; FSDS-R ≥ 11, Derogatis et al., 2008). I would also like to recruit women without sexual or mood difficulties to estimate the size of the selection bias, or simulate this study's recruitment rules with known desire–mood correlations. Further invariance testing, dynamic fit indices, and multiple imputation analyses should all be added to future iterations of this project. Finally, this dataset contains rich and complex information regarding womens body image, sexual experiences, medication, diagnoses, and relationship satisfaction, all outcomes which I hope to investigate in future analyses.
+
+# References
+
+Althof, S. E., Leiblum, S. R., Chevret‐Measson, M., Hartmann, U., Levine, S. B., McCabe, M., ... & Wylie, K. (2005). Psychological and interpersonal dimensions of sexual function and dysfunction. *The journal of sexual medicine*, *2*(6), 793-800.
+
+Bancroft, J., Loftus, J., & Long, J. S. (2003). Distress about sex: A national survey of women in heterosexual relationships. *Archives of sexual behavior*, *32*(3), 193-208.
+
+Bonifay, W., Lane, S. P., & Reise, S. P. (2017). Three concerns with applying a bifactor model as a structure of psychopathology. *Clinical Psychological Science*, *5*(1), 184-186.
+
+Brotto, L. A. (2017). Evidence-based treatments for low sexual desire in women. *Frontiers in neuroendocrinology*, *45*, 11-17.
+
+Chen, F. F. (2007). Sensitivity of goodness of fit indexes to lack of measurement invariance. *Structural equation modeling: a multidisciplinary journal*, *14*(3), 464-504.
+
+Cheung, G. W., & Rensvold, R. B. (2002). Evaluating goodness-of-fit indexes for testing measurement invariance. *Structural equation modeling*, *9*(2), 233-255.
+
+Conway, C. C., Forbes, M. K., Forbush, K. T., Fried, E. I., Hallquist, M. N., Kotov, R., ... & Eaton, N. R. (2019). A hierarchical taxonomy of psychopathology can transform mental health research. *Perspectives on psychological science*, *14*(3), 419-436.
+
+DeRogatis, L., Clayton, A., Lewis-D'Agostino, D., Wunderlich, G., & Fu, Y. (2008). Validation of the female sexual distress scale-revised for assessing distress in women with hypoactive sexual desire disorder. *The journal of sexual medicine*, *5*(2), 357-364.
+
+Forbes, M. K., Baillie, A. J., & Schniering, C. A. (2016). Should sexual problems be included in the internalizing spectrum? A comparison of dimensional and categorical models. *Journal of sex & marital therapy*, *42*(1), 70-90.
+
+Forbes, M. K., Baillie, A. J., Eaton, N. R., & Krueger, R. F. (2017). A place for sexual dysfunctions in an empirical taxonomy of psychopathology. *The Journal of sex research*, *54*(4-5), 465-485.
+
+Forbes, M. K., Sunderland, M., Rapee, R. M., Batterham, P. J., Calear, A. L., Carragher, N., ... & Krueger, R. F. (2021). A detailed hierarchical model of psychopathology: From individual symptoms up to the general factor of psychopathology. *Clinical Psychological Science*, *9*(2), 139-168.
+
+Forbes, M. K., & Schniering, C. A. (2013). Are sexual problems a form of internalizing psychopathology? A structural equation modeling analysis. *Archives of Sexual Behavior*, *42*(1), 23-34.
+
+Gerstenberger, E. P., Rosen, R. C., Brewer, J. V., Meston, C. M., Brotto, L. A., Wiegel, M., & Sand, M. (2010). Sexual desire and the female sexual function index (FSFI): a sexual desire cutpoint for clinical interpretation of the FSFI in women with and without hypoactive sexual desire disorder. *The journal of sexual medicine*, *7*(9), 3096-3103.
+
+Godinho, A., Schell, C., & Cunningham, J. A. (2020). Out damn bot, out: Recruiting real people into substance use studies on the internet. *Substance abuse*, *41*(1), 3-5.
+
+Hopwood, C. J., Bagby, R. M., Gralnick, T., Ro, E., Ruggero, C., Mullins-Sweatt, S., ... & Zimmermann, J. (2020). Integrating psychotherapy with the hierarchical taxonomy of psychopathology (HiTOP). *Journal of Psychotherapy Integration*, *30*(4), 477.
+
+Hu, L. T., & Bentler, P. M. (1999). Cutoff criteria for fit indexes in covariance structure analysis: Conventional criteria versus new alternatives. *Structural equation modeling: a multidisciplinary journal*, *6*(1), 1-55.
+
+Jorgensen, T. D., Pornprasertmanit, S., Schoemann, A. M., & Rosseel, Y. (2012). semTools: Useful tools for structural equation modeling. *CRAN: Contributed Packages*
+
+Kroenke, K., Spitzer, R. L., & Williams, J. B. (2001). The PHQ‐9: validity of a brief depression severity measure. *Journal of general internal medicine*, *16*(9), 606-613.
+
+Lahey, B. B., Moore, T. M., Kaczkurkin, A. N., & Zald, D. H. (2021). Hierarchical models of psychopathology: Empirical support, implications, and remaining issues. *World Psychiatry*, *20*(1), 57-63.
+
+Laumann, E. O., Paik, A., & Rosen, R. C. (1999). Sexual dysfunction in the United States: prevalence and predictors. *Jama*, *281*(6), 537-544.
+
+Laurent, S. M., & Simons, A. D. (2009). Sexual dysfunction in depression and anxiety: conceptualizing sexual dysfunction as part of an internalizing dimension. *Clinical psychology review*, *29*(7), 573-585.
+
+Li, C. H. (2016). Confirmatory factor analysis with ordinal data: Comparing robust maximum likelihood and diagonally weighted least squares. *Behavior research methods*, *48*(3), 936-949.
+
+Morin, A. J., Arens, A. K., & Marsh, H. W. (2016). A bifactor exploratory structural equation modeling framework for the identification of distinct sources of construct-relevant psychometric multidimensionality. *Structural Equation Modeling: A Multidisciplinary Journal*, *23*(1), 116-139.
+
+Morin, A. J., Myers, N. D., & Lee, S. (2020). Modern factor analytic techniques: Bifactor models, exploratory structural equation modeling (ESEM), and bifactor‐ESEM. *Handbook of sport psychology*, 1044-1073.
+
+Moyano, N., Vallejo-Medina, P., & Sierra, J. C. (2017). Sexual desire inventory: two or three dimensions?. *The Journal of Sex Research*, *54*(1), 105-116.
+
+Swami, V., Maïano, C., & Morin, A. J. (2023). A guide to exploratory structural equation modeling (ESEM) and bifactor-ESEM in body image research. *Body Image*, *47*, 101641.
+
+Nappi, R. E., Cucinella, L., Martella, S., Rossi, M., Tiranini, L., & Martini, E. (2016). Female sexual dysfunction (FSD): Prevalence and impact on quality of life (QoL). *Maturitas*, 94, 87-91.
+
+R Core Team. (2024). *R: A language and environment for statistical computing*. R Foundation for Statistical Computing.
+
+Rosen, C. Brown, J. Heiman, S. Leiblum, C. Meston, R. Shabsigh, D. Ferguson, R. D'Agostino, R. (2000). The Female Sexual Function Index (FSFI): a multidimensional self-report instrument for the assessment of female sexual function. *Journal of sex & marital therapy*, *26*(2), 191-208.
+
+Rosseel, Y. (2012). lavaan: An R package for structural equation modeling. *Journal of statistical software*, *48*, 1-36.
+
+Quinn-Nilas, C., Milhausen, R. R., McKay, A., & Holzapfel, S. (2018). Prevalence and predictors of sexual problems among midlife Canadian adults: results from a national survey. *The Journal of Sexual Medicine*, *15*(6), 873-879.
+
+Shi, D., Lee, T., Fairchild, A. J., & Maydeu-Olivares, A. (2020). Fitting ordinal factor analysis models with missing data: A comparison between pairwise deletion and multiple imputation. *Educational and Psychological Measurement*, *80*(1), 41-66.
+
+Spector, I. P., Carey, M. P., & Steinberg, L. (1996). The Sexual Desire Inventory: Development, factor structure, and evidence of reliability. *Journal of sex & marital therapy*, *22*(3), 175-190.
+
+Spitzer, R. L., Kroenke, K., Williams, J. B., & Löwe, B. (2006). A brief measure for assessing generalized anxiety disorder: the GAD-7. *Archives of internal medicine*, *166*(10), 1092-1097.
+
+Westreich, D. (2012). Berkson’s bias, selection bias, and missing data. Epidemiology (Cambridge, Mass.), 23(1), 159.
+
+Wu, H., & Estabrook, R. (2016). Identification of confirmatory factor analysis models of different levels of invariance for ordered categorical outcomes. *Psychometrika*, *81*(4), 1014-1045.

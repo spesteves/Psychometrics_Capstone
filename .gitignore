@@ -1,0 +1,17 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+*.xlsx
+*.rds
+*_cache/
+*_files/
+*.rmarkdown
+.DS_Store
+
+*.xlsx
+*.rds
+*_cache/
+*_files/
+*.rmarkdown
+.DS_Store
